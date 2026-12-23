@@ -8,7 +8,7 @@ PS5_LIBDIR := $(PS5_PAYLOAD_SDK)/target/lib
 CFLAGS := -O2 -Wall -D_BSD_SOURCE -std=gnu11 -Isrc -I$(PS5_INCDIR)
 SQLITE_FLAGS := -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_THREADSAFE=0 -DSQLITE_OMIT_WAL -w
 LDFLAGS := -L$(PS5_LIBDIR)
-LIBS := -lkernel_sys -lkernel -lSceSystemService -lSceUserService -lSceFsInternalForVsh -lSceRegMgr -lSceNet -lSceAppInstUtil
+LIBS := -lkernel_sys -lkernel -lSceSystemService -lSceUserService -lSceFsInternalForVsh -lSceRegMgr -lSceNet
 I18N_FILES := $(wildcard src/i18n/*.js)
 CMP_SRCS := $(wildcard src/CMP/*.c)
 PREVIEW_DIR ?= /tmp/garlic-savemgr-ui-preview
@@ -33,14 +33,11 @@ src/sqlite3.o: src/sqlite3.c
 src/miniz_tinfl.o: src/miniz_tinfl.c
 	$(PS5_CC) -O2 -D_BSD_SOURCE -std=gnu11 -Isrc -I$(PS5_INCDIR) -w -c -o $@ $<
 
-src/icon0.h: assets/icon0.png
-	xxd -i -n src_icon0_png $< > $@
-
-garlic-savemgr.elf: src/main.c src/sfo_account.h src/ui.h src/icon0.h src/sqlite3.o src/miniz_tinfl.o $(CMP_SRCS)
+garlic-savemgr.elf: src/main.c src/sfo_account.h src/ui.h src/sqlite3.o src/miniz_tinfl.o $(CMP_SRCS)
 	$(PS5_CC) $(CFLAGS) $(LDFLAGS) -o $@ src/main.c src/miniz_tinfl.o src/sqlite3.o $(CMP_SRCS) $(LIBS)
 
 clean:
-	rm -f garlic-savemgr.elf src/ui.h src/icon0.h src/sqlite3.o src/miniz_tinfl.o src/_ui_tmp.html
+	rm -f garlic-savemgr.elf src/ui.h src/sqlite3.o src/miniz_tinfl.o src/_ui_tmp.html
 
 ui-preview: src/ui.html src/i18n $(I18N_FILES)
 	mkdir -p $(PREVIEW_DIR)

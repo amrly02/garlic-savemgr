@@ -50,8 +50,6 @@
 #define GARLIC_VERSION "unversioned"
 #endif
 
-#include "icon0.h"
-
  /* ── SDK imports ────────────────────────────────────────────────── */
 
  int sceFsInitMountSaveDataOpt(MountOpt *opt);
@@ -10082,94 +10080,6 @@ static int auto_get_running_title(char *title_id, size_t title_sz, int *out_app_
 
  /* CMP polling-safe lifecycle handover: CMP/lifecycle.c. */
 
-/* ── Homescreen shortcut: a PS5 "web shortcut" whose deeplinkUri points at
- * our own loopback UI. Only useful while garlic-savemgr is actually running,
- * but saves re-typing the IP each time you already have it loaded. ──────── */
-
-#define GARLIC_TITLE_ID "GARL00001"
-#define GARLIC_STR2(x) #x
-#define GARLIC_STR(x) GARLIC_STR2(x)
-
-extern int sceAppInstUtilInitialize(void);
-extern int sceAppInstUtilAppInstallTitleDir(const char *titleId, const char *dir, void *reserved);
-
-static const char garlic_param_json[] =
-    "{\n"
-    "    \"titleId\": \"" GARLIC_TITLE_ID "\",\n"
-    "    \"applicationCategoryType\": 65536,\n"
-    "    \"deeplinkUri\": \"http://127.0.0.1:" GARLIC_STR(PORT) "/\",\n"
-    "    \"localizedParameters\": {\n"
-    "        \"defaultLanguage\": \"en-US\",\n"
-    "        \"en-US\": {\n"
-    "            \"titleName\": \"Garlic Save Manager\"\n"
-    "        }\n"
-    "    }\n"
-    "}\n";
-
-static int garlic_mkdir(const char *path) {
-    if (mkdir(path, 0777) == 0 || errno == EEXIST) return 0;
-    return -1;
-}
-
-static int garlic_write_file(const char *path, const void *data, size_t len) {
-    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0777);
-    if (fd < 0) return -1;
-    size_t off = 0;
-    const uint8_t *p = (const uint8_t *)data;
-    while (off < len) {
-        ssize_t n = write(fd, p + off, len - off);
-        if (n <= 0) { close(fd); return -1; }
-        off += (size_t)n;
-    }
-    close(fd);
-    return 0;
-}
-
-static void install_homescreen_shortcut(void) {
-    char base_dir[128], sce_sys_dir[160], param_path[192], icon_path[192];
-    snprintf(base_dir, sizeof(base_dir), "/user/app/%s", GARLIC_TITLE_ID);
-    snprintf(sce_sys_dir, sizeof(sce_sys_dir), "%s/sce_sys", base_dir);
-    snprintf(param_path, sizeof(param_path), "%s/param.json", sce_sys_dir);
-    snprintf(icon_path, sizeof(icon_path), "%s/icon0.png", sce_sys_dir);
-
-    struct stat st;
-    int already_installed =
-        (stat(param_path, &st) == 0 && (size_t)st.st_size == sizeof(garlic_param_json) - 1) &&
-        (stat(icon_path, &st) == 0 && (size_t)st.st_size == src_icon0_png_len);
-    if (already_installed) {
-        printf("[GarlicMgr] Homescreen shortcut already installed.\n");
-        return;
-    }
-
-    if (garlic_mkdir(base_dir) < 0) {
-        printf("[GarlicMgr] Homescreen shortcut: mkdir %s failed: %s\n", base_dir, strerror(errno));
-        return;
-    }
-    if (garlic_mkdir(sce_sys_dir) < 0) {
-        printf("[GarlicMgr] Homescreen shortcut: mkdir %s failed: %s\n", sce_sys_dir, strerror(errno));
-        return;
-    }
-    if (garlic_write_file(param_path, garlic_param_json, sizeof(garlic_param_json) - 1) < 0) {
-        printf("[GarlicMgr] Homescreen shortcut: writing param.json failed: %s\n", strerror(errno));
-        return;
-    }
-    if (garlic_write_file(icon_path, src_icon0_png, src_icon0_png_len) < 0) {
-        printf("[GarlicMgr] Homescreen shortcut: writing icon0.png failed: %s\n", strerror(errno));
-        return;
-    }
-
-    if (sceAppInstUtilInitialize() != 0) {
-        printf("[GarlicMgr] Homescreen shortcut: sceAppInstUtilInitialize failed\n");
-        return;
-    }
-    int err = sceAppInstUtilAppInstallTitleDir(GARLIC_TITLE_ID, base_dir, NULL);
-    if (err != 0) {
-        printf("[GarlicMgr] Homescreen shortcut: install failed (0x%08x)\n", err);
-        return;
-    }
-    printf("[GarlicMgr] Homescreen shortcut installed - tap it any time garlic-savemgr is running.\n");
-}
-
 /* ── Main ───────────────────────────────────────────────────────── */
  int main(void) {
      /* Keep job IDs distinct across normal payload restarts as well. */
@@ -10237,7 +10147,6 @@ static void install_homescreen_shortcut(void) {
      else
          printf("[GarlicMgr] sceNetInit failed; cloud FTP uploads may not work\n");
      notify("Garlic SaveMgr: port %d", PORT);
-     install_homescreen_shortcut();
      start_auto_watcher();
 
      printf("Listening on port %d\n", PORT);

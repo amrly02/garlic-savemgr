@@ -10091,7 +10091,6 @@ static int auto_get_running_title(char *title_id, size_t title_sz, int *out_app_
 #define GARLIC_STR(x) GARLIC_STR2(x)
 
 extern int sceAppInstUtilInitialize(void);
-extern int sceAppInstUtilAppInstallTitleDir(const char *titleId, const char *dir, void *reserved);
 
 static const char garlic_param_json[] =
     "{\n"
@@ -10162,7 +10161,18 @@ static void install_homescreen_shortcut(void) {
         printf("[GarlicMgr] Homescreen shortcut: sceAppInstUtilInitialize failed\n");
         return;
     }
-    int err = sceAppInstUtilAppInstallTitleDir(GARLIC_TITLE_ID, base_dir, NULL);
+
+    int (*sceAppInstUtilAppInstallTitleDir)(const char *, const char *, void *) = NULL;
+    uint32_t handle;
+    if (kernel_dynlib_handle(-1, "libSceAppInstUtil.sprx", &handle) == 0) {
+        sceAppInstUtilAppInstallTitleDir =
+            (void *)kernel_dynlib_resolve(-1, handle, "Wudg3Xe3heE");
+    }
+    if (!sceAppInstUtilAppInstallTitleDir) {
+        printf("[GarlicMgr] Homescreen shortcut: could not resolve sceAppInstUtilAppInstallTitleDir\n");
+        return;
+    }
+    int err = sceAppInstUtilAppInstallTitleDir(GARLIC_TITLE_ID, "/user/app/", NULL);
     if (err != 0) {
         printf("[GarlicMgr] Homescreen shortcut: install failed (0x%08x)\n", err);
         return;

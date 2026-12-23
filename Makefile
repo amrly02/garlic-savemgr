@@ -8,7 +8,7 @@ PS5_LIBDIR := $(PS5_PAYLOAD_SDK)/target/lib
 CFLAGS := -O2 -Wall -D_BSD_SOURCE -std=gnu11 -Isrc -I$(PS5_INCDIR)
 SQLITE_FLAGS := -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_THREADSAFE=0 -DSQLITE_OMIT_WAL -w
 LDFLAGS := -L$(PS5_LIBDIR)
-LIBS := -lkernel_sys -lkernel -lSceSystemService -lSceUserService -lSceFsInternalForVsh -lSceRegMgr -lSceNet -lSceAppInstUtil
+LIBS := -lkernel_sys -lkernel -lSceSystemService -lSceUserService -lSceFsInternalForVsh -lSceRegMgr -lSceNet -lSceIpmi -lSceAppInstUtil
 I18N_FILES := $(wildcard src/i18n/*.js)
 CMP_SRCS := $(wildcard src/CMP/*.c)
 PREVIEW_DIR ?= /tmp/garlic-savemgr-ui-preview

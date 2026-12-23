@@ -10125,6 +10125,7 @@ static int garlic_write_file(const char *path, const void *data, size_t len) {
 }
 
 static void install_homescreen_shortcut(void) {
+    notify("GarlicMgr shortcut: thread started");
     char base_dir[128], sce_sys_dir[160], param_path[192], icon_path[192];
     snprintf(base_dir, sizeof(base_dir), "/user/app/%s", GARLIC_TITLE_ID);
     snprintf(sce_sys_dir, sizeof(sce_sys_dir), "%s/sce_sys", base_dir);
@@ -10135,10 +10136,12 @@ static void install_homescreen_shortcut(void) {
         notify("GarlicMgr shortcut: mkdir base failed (%s)", strerror(errno));
         return;
     }
+    notify("GarlicMgr shortcut: mkdir base OK");
     if (garlic_mkdir(sce_sys_dir) < 0) {
         notify("GarlicMgr shortcut: mkdir sce_sys failed (%s)", strerror(errno));
         return;
     }
+    notify("GarlicMgr shortcut: mkdir sce_sys OK");
     if (garlic_write_file(param_path, garlic_param_json, sizeof(garlic_param_json) - 1) < 0) {
         notify("GarlicMgr shortcut: write param.json failed (%s)", strerror(errno));
         return;
@@ -10147,12 +10150,14 @@ static void install_homescreen_shortcut(void) {
         notify("GarlicMgr shortcut: write icon0.png failed (%s)", strerror(errno));
         return;
     }
+    notify("GarlicMgr shortcut: files written OK");
 
     int init_err = sceAppInstUtilInitialize();
     if (init_err != 0) {
         notify("GarlicMgr shortcut: Initialize failed (0x%08x)", init_err);
         return;
     }
+    notify("GarlicMgr shortcut: Initialize OK");
 
     int (*sceAppInstUtilAppInstallTitleDir)(const char *, const char *, void *) = NULL;
     uint32_t handle;

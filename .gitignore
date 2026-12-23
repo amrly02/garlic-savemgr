@@ -1,5 +1,6 @@
 *.elf
 src/ui.h
+src/icon0.h
 src/sqlite3.o
 src/miniz_tinfl.o
 *.zip

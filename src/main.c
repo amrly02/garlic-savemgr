@@ -10126,59 +10126,58 @@ static int garlic_write_file(const char *path, const void *data, size_t len) {
 }
 
 static void install_homescreen_shortcut(void) {
-    notify("GarlicMgr shortcut: thread started");
     char base_dir[128], sce_sys_dir[160], param_path[192], icon_path[192];
     snprintf(base_dir, sizeof(base_dir), "/user/app/%s", GARLIC_TITLE_ID);
     snprintf(sce_sys_dir, sizeof(sce_sys_dir), "%s/sce_sys", base_dir);
     snprintf(param_path, sizeof(param_path), "%s/param.json", sce_sys_dir);
     snprintf(icon_path, sizeof(icon_path), "%s/icon0.png", sce_sys_dir);
 
+    struct stat st;
+    int already_installed =
+        (stat(param_path, &st) == 0 && (size_t)st.st_size == sizeof(garlic_param_json) - 1) &&
+        (stat(icon_path, &st) == 0 && (size_t)st.st_size == src_icon0_png_len);
+    if (already_installed) return;
+
     if (garlic_mkdir(base_dir) < 0) {
-        notify("GarlicMgr shortcut: mkdir base failed (%s)", strerror(errno));
+        printf("[GarlicMgr] Homescreen shortcut: mkdir base failed: %s\n", strerror(errno));
         return;
     }
-    notify("GarlicMgr shortcut: mkdir base OK");
     if (garlic_mkdir(sce_sys_dir) < 0) {
-        notify("GarlicMgr shortcut: mkdir sce_sys failed (%s)", strerror(errno));
+        printf("[GarlicMgr] Homescreen shortcut: mkdir sce_sys failed: %s\n", strerror(errno));
         return;
     }
-    notify("GarlicMgr shortcut: mkdir sce_sys OK");
     if (garlic_write_file(param_path, garlic_param_json, sizeof(garlic_param_json) - 1) < 0) {
-        notify("GarlicMgr shortcut: write param.json failed (%s)", strerror(errno));
+        printf("[GarlicMgr] Homescreen shortcut: write param.json failed: %s\n", strerror(errno));
         return;
     }
     if (garlic_write_file(icon_path, src_icon0_png, src_icon0_png_len) < 0) {
-        notify("GarlicMgr shortcut: write icon0.png failed (%s)", strerror(errno));
+        printf("[GarlicMgr] Homescreen shortcut: write icon0.png failed: %s\n", strerror(errno));
         return;
     }
-    notify("GarlicMgr shortcut: files written OK");
 
     int init_err = sceAppInstUtilInitialize();
     if (init_err != 0) {
         notify("GarlicMgr shortcut: Initialize failed (0x%08x)", init_err);
         return;
     }
-    notify("GarlicMgr shortcut: Initialize OK");
 
+    /* The NID for sceAppInstUtilAppInstallTitleDir isn't reliable across
+     * firmware versions (confirmed stale on 14.23) - AppInstallAll is a
+     * generic rescan of /user/app that doesn't depend on it. */
     int (*sceAppInstUtilAppInstallTitleDir)(const char *, const char *, void *) = NULL;
     uint32_t handle;
-    int handle_err = kernel_dynlib_handle(-1, "libSceAppInstUtil.sprx", &handle);
-    if (handle_err == 0) {
+    if (kernel_dynlib_handle(-1, "libSceAppInstUtil.sprx", &handle) == 0) {
         sceAppInstUtilAppInstallTitleDir =
             (void *)kernel_dynlib_resolve(-1, handle, "Wudg3Xe3heE");
     }
-    int err;
-    if (sceAppInstUtilAppInstallTitleDir) {
-        err = sceAppInstUtilAppInstallTitleDir(GARLIC_TITLE_ID, "/user/app/", NULL);
-    } else {
-        notify("GarlicMgr shortcut: NID resolve failed, falling back to AppInstallAll");
-        err = sceAppInstUtilAppInstallAll(NULL);
-    }
+    int err = sceAppInstUtilAppInstallTitleDir
+        ? sceAppInstUtilAppInstallTitleDir(GARLIC_TITLE_ID, "/user/app/", NULL)
+        : sceAppInstUtilAppInstallAll(NULL);
     if (err != 0) {
         notify("GarlicMgr shortcut: install failed (0x%08x)", err);
         return;
     }
-    notify("GarlicMgr shortcut: installed OK");
+    notify("GarlicMgr: homescreen shortcut installed");
 }
 
 /* Runs on its own detached thread, started only after the HTTP server is

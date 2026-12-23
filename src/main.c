@@ -10091,6 +10091,7 @@ static int auto_get_running_title(char *title_id, size_t title_sz, int *out_app_
 #define GARLIC_STR(x) GARLIC_STR2(x)
 
 extern int sceAppInstUtilInitialize(void);
+extern int sceAppInstUtilAppInstallAll(void *reserved);
 
 static const char garlic_param_json[] =
     "{\n"
@@ -10166,11 +10167,13 @@ static void install_homescreen_shortcut(void) {
         sceAppInstUtilAppInstallTitleDir =
             (void *)kernel_dynlib_resolve(-1, handle, "Wudg3Xe3heE");
     }
-    if (!sceAppInstUtilAppInstallTitleDir) {
-        notify("GarlicMgr shortcut: resolve failed (handle_err=%d)", handle_err);
-        return;
+    int err;
+    if (sceAppInstUtilAppInstallTitleDir) {
+        err = sceAppInstUtilAppInstallTitleDir(GARLIC_TITLE_ID, "/user/app/", NULL);
+    } else {
+        notify("GarlicMgr shortcut: NID resolve failed, falling back to AppInstallAll");
+        err = sceAppInstUtilAppInstallAll(NULL);
     }
-    int err = sceAppInstUtilAppInstallTitleDir(GARLIC_TITLE_ID, "/user/app/", NULL);
     if (err != 0) {
         notify("GarlicMgr shortcut: install failed (0x%08x)", err);
         return;

@@ -10170,6 +10170,24 @@ static void install_homescreen_shortcut(void) {
     printf("[GarlicMgr] Homescreen shortcut installed - tap it any time garlic-savemgr is running.\n");
 }
 
+/* Runs on its own detached thread, started only after the HTTP server is
+ * already listening: if this specific IPC call hangs or crashes on some
+ * firmware/credential combo, the rest of garlic-savemgr keeps working. */
+static void *homescreen_shortcut_thread(void *arg) {
+    (void)arg;
+    install_homescreen_shortcut();
+    return NULL;
+}
+
+static void start_homescreen_shortcut_thread(void) {
+    pthread_t tid;
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+    pthread_attr_setstacksize(&attr, 2 * 1024 * 1024);
+    if (pthread_create(&tid, &attr, homescreen_shortcut_thread, NULL) == 0) pthread_detach(tid);
+    pthread_attr_destroy(&attr);
+}
+
 /* ── Main ───────────────────────────────────────────────────────── */
  int main(void) {
      /* Keep job IDs distinct across normal payload restarts as well. */
@@ -10237,7 +10255,7 @@ static void install_homescreen_shortcut(void) {
      else
          printf("[GarlicMgr] sceNetInit failed; cloud FTP uploads may not work\n");
      notify("Garlic SaveMgr: port %d", PORT);
-     install_homescreen_shortcut();
+     start_homescreen_shortcut_thread();
      start_auto_watcher();
 
      printf("Listening on port %d\n", PORT);
